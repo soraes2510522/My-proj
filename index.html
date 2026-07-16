@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>비염케어 · 알레르기 위험 예측 & 약효 추적</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0e1510; --panel:#152019; --panel-hi:#1b291f; --line:#263528;
+    --text:#eef3ec; --dim:#8fa190;
+    --accent:#7fb069; --accent-dim:#547a49; --warn:#e6ac5c; --danger:#dd6d54; --info:#6fa8dc;
+    --mono:'Space Grotesk',monospace;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  body{
+    background:
+      radial-gradient(ellipse 600px 300px at 15% 0%, rgba(127,176,105,.10), transparent),
+      radial-gradient(ellipse 500px 260px at 90% 8%, rgba(111,168,220,.06), transparent),
+      var(--bg);
+    color:var(--text);font-family:'Manrope','Pretendard',sans-serif;line-height:1.55;
+    padding-bottom:calc(80px + var(--safe-bottom));overscroll-behavior-y:none;
+    min-height:100vh;
+  }
+
+  header{padding:26px 20px 18px; position:relative;}
+  header::after{content:'';position:absolute;left:20px;right:20px;bottom:0;height:1px;background:linear-gradient(90deg, var(--accent), transparent 70%);opacity:.35;}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--accent);text-transform:uppercase;font-weight:700;}
+  h1{font-family:var(--mono);font-size:25px;font-weight:700;margin-top:6px;}
+  header p{color:var(--dim);font-size:13px;margin-top:8px;}
+
+  main{max-width:600px;margin:0 auto;padding:4px 16px 20px;}
+  .view{display:none;animation:fadeIn .25s ease;}
+  .view.active{display:block;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+
+  section{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:14px;box-shadow:0 8px 24px -12px rgba(0,0,0,.5);}
+  section h2{font-size:15px;display:flex;align-items:center;gap:8px;margin-bottom:4px;font-weight:800;}
+  .tag{font-family:var(--mono);font-size:10px;color:var(--bg);background:var(--accent);padding:3px 8px;border-radius:20px;font-weight:700;white-space:nowrap;}
+  .desc{color:var(--dim);font-size:12.5px;margin-bottom:16px;line-height:1.6;}
+
+  /* 세그먼트 버튼 */
+  .segment{display:flex;flex-direction:column;gap:8px;margin-bottom:16px;}
+  .seg-btn{display:flex;justify-content:space-between;align-items:center;width:100%;padding:14px 16px;border-radius:12px;background:var(--bg);border:1.5px solid var(--line);color:var(--text);font-size:14px;font-weight:600;text-align:left;cursor:pointer;transition:transform .1s ease,border-color .15s ease;}
+  .seg-btn .sub{display:block;font-size:11px;color:var(--dim);font-weight:400;margin-top:2px;}
+  .seg-btn.selected{border-color:var(--accent);background:var(--panel-hi);}
+  .seg-btn.selected::after{content:'✓';color:var(--accent);font-weight:800;font-size:16px;}
+  .seg-btn:active{transform:scale(0.98);}
+
+  /* 슬라이더 */
+  .slider-block{margin-bottom:18px;}
+  .slider-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:9px;}
+  .slider-head .name{font-size:12.5px;color:var(--dim);font-weight:600;}
+  .slider-head .val{font-family:var(--mono);font-size:18px;font-weight:700;color:var(--accent);}
+  input[type=range]{-webkit-appearance:none;width:100%;height:36px;background:transparent;}
+  input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:999px;background:linear-gradient(90deg,var(--accent) 0%,var(--accent) var(--fill,50%),var(--line) var(--fill,50%),var(--line) 100%);}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-8px;border-radius:50%;background:var(--text);border:4px solid var(--accent);box-shadow:0 2px 6px rgba(0,0,0,.4);}
+  input[type=range]::-moz-range-track{height:8px;border-radius:999px;background:var(--line);}
+  input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--text);border:4px solid var(--accent);}
+
+  input[type=time]{width:100%;background:var(--bg);border:1.5px solid var(--line);color:var(--text);padding:13px 16px;border-radius:12px;font-size:16px;font-family:inherit;}
+  input[type=time]:focus{outline:none;border-color:var(--accent);}
+
+  /* 시간 칩 (스크롤) */
+  .chip-scroll{display:flex;gap:7px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none;}
+  .chip-scroll::-webkit-scrollbar{display:none;}
+  .chip{flex:none;padding:9px 14px;border-radius:20px;border:1.5px solid var(--line);background:var(--bg);color:var(--dim);font-size:12.5px;font-weight:700;cursor:pointer;transition:transform .1s ease;}
+  .chip:active{transform:scale(0.94);}
+  .chip.selected{border-color:var(--accent);color:var(--accent);background:var(--panel-hi);}
+
+  /* 스테퍼 */
+  .stepper{display:flex;align-items:center;gap:10px;margin-top:8px;}
+  .step-btn{width:42px;height:42px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--accent);font-size:19px;font-weight:800;cursor:pointer;}
+  .step-btn:active{transform:scale(0.92);}
+  .step-label{flex:1;text-align:center;font-family:var(--mono);font-size:13px;color:var(--dim);}
+
+  button.action{width:100%;margin-top:6px;padding:16px;background:linear-gradient(135deg, var(--accent), var(--accent-dim));color:#0e1510;border:none;border-radius:14px;font-size:15px;font-weight:800;cursor:pointer;transition:transform .1s ease, box-shadow .15s ease;box-shadow:0 6px 18px -6px rgba(127,176,105,.5);}
+  button.action:active{transform:scale(0.97);}
+  button.action.secondary{background:transparent;border:1.5px solid var(--accent);color:var(--accent);}
+
+  .result-card{background:var(--panel-hi);border-radius:14px;padding:16px;margin-top:16px;animation:fadeIn .3s ease;}
+  .result-row{display:flex;justify-content:space-between;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line);}
+  .result-row:last-child{border-bottom:none;}
+  .result-row .label{font-size:12.5px;color:var(--dim);}
+  .result-row .value{font-family:var(--mono);font-size:17px;font-weight:700;}
+  .value.ok{color:var(--accent);} .value.warn{color:var(--warn);} .value.danger{color:var(--danger);} .value.info{color:var(--info);}
+
+  .bar-track{width:100%;height:10px;background:var(--bg);border-radius:999px;overflow:hidden;margin-top:12px;}
+  .bar-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--warn));width:0%;transition:width .5s cubic-bezier(.4,0,.2,1);}
+
+  .grade-table{width:100%;border-collapse:collapse;margin-top:14px;font-size:11.5px;}
+  .grade-table th,.grade-table td{padding:7px 4px;text-align:center;border-bottom:1px solid var(--line);}
+  .grade-table th{color:var(--dim);font-weight:700;font-size:10px;text-transform:uppercase;}
+
+  .note{font-size:11.5px;color:var(--dim);background:rgba(127,176,105,.07);border:1px dashed var(--line);padding:12px 14px;border-radius:12px;margin-top:14px;line-height:1.6;}
+
+  canvas{width:100%;background:var(--bg);border-radius:12px;border:1px solid var(--line);margin-top:10px;}
+  .chart-legend{display:flex;gap:16px;margin-top:8px;font-size:11px;color:var(--dim);}
+  .chart-legend span{display:flex;align-items:center;gap:5px;}
+  .dot{width:8px;height:8px;border-radius:50%;display:inline-block;}
+
+  /* 특징 중요도 바 */
+  .feat-row{margin-bottom:12px;}
+  .feat-row .fname{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:5px;}
+  .feat-row .fname .fval{font-family:var(--mono);font-weight:700;}
+  .feat-bar-track{width:100%;height:10px;background:var(--bg);border-radius:999px;overflow:hidden;}
+  .feat-bar{height:100%;border-radius:999px;transition:width .6s ease;}
+
+  /* 종합 진단 카드 */
+  .verdict{border-radius:16px;padding:22px 20px;margin-bottom:14px;position:relative;overflow:hidden;box-shadow:0 10px 30px -14px rgba(0,0,0,.6);}
+  .verdict .vtitle{font-size:21px;}
+  .verdict.lv-safe{background:linear-gradient(135deg,rgba(127,176,105,.18),rgba(127,176,105,.05));border:1px solid var(--accent);}
+  .verdict.lv-caution{background:linear-gradient(135deg,rgba(230,172,92,.18),rgba(230,172,92,.05));border:1px solid var(--warn);}
+  .verdict.lv-danger{background:linear-gradient(135deg,rgba(221,109,84,.18),rgba(221,109,84,.05));border:1px solid var(--danger);}
+  .verdict .vlabel{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.85;}
+  .verdict .vtitle{font-size:20px;font-weight:800;margin-top:6px;}
+  .verdict .vdesc{font-size:12.5px;color:var(--dim);margin-top:8px;line-height:1.6;}
+
+  .mini-stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;}
+  .mini-stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 10px;text-align:center;box-shadow:0 4px 14px -8px rgba(0,0,0,.5);}
+  .mini-stat .micon{font-size:15px;margin-bottom:4px;}
+  .mini-stat .mlabel{font-size:10px;color:var(--dim);font-weight:700;}
+  .mini-stat .mval{font-family:var(--mono);font-size:17px;font-weight:800;margin-top:4px;}
+
+  .refs li{margin-bottom:12px;padding-left:12px;list-style:none;border-left:2px solid var(--accent);}
+
+  .history-item{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--panel-hi);border-radius:12px;margin-bottom:8px;}
+  .history-item .hdate{font-size:12px;color:var(--dim);font-weight:700;}
+  .history-item .hmeta{display:flex;align-items:center;gap:10px;}
+  .history-item .hemoji{font-size:18px;}
+  .history-item .hgrade{font-family:var(--mono);font-size:12px;font-weight:700;}
+  .history-empty{font-size:12.5px;color:var(--dim);text-align:center;padding:16px 0;}
+  .refs .src-title{color:var(--text);display:block;font-weight:700;font-size:13px;margin-bottom:3px;}
+  .refs a{color:var(--accent);word-break:break-all;font-size:12px;}
+
+  .tabbar{position:fixed;bottom:0;left:0;right:0;z-index:20;display:flex;background:rgba(14,21,16,0.92);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:7px 4px calc(7px + var(--safe-bottom));box-shadow:0 -8px 24px -8px rgba(0,0,0,.5);}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:none;color:var(--dim);padding:7px 1px;cursor:pointer;border-radius:12px;transition:transform .1s ease, background .15s ease;}
+  .tab .icon{font-size:18px;line-height:1;}
+  .tab .lbl{font-size:9.5px;font-weight:700;}
+  .tab.active{color:var(--accent);background:rgba(127,176,105,.12);}
+  .tab.active .icon{transform:scale(1.1);}
+  .tab:active{transform:scale(0.92);}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">항공우주 × 약학 × AI</div>
+  <h1>🤧 비염케어</h1>
+  <p>재채기·콧물·코막힘 같은 비염 증상이 오늘 얼마나 심할지, 공식 대기환경지수·약물 반감기·학습 모델로 예측하고 대응법을 안내합니다.</p>
+  <div style="display:inline-block;margin-top:10px;padding:5px 12px;border-radius:20px;background:rgba(127,176,105,.15);border:1px solid var(--accent);font-size:11px;font-weight:700;color:var(--accent);">
+    알레르기 비염 환자와 가족을 위한 앱
+  </div>
+</header>
+
+<main>
+
+  <!-- ================= 종합 진단 ================= -->
+  <div class="view active" id="view-summary">
+    <section>
+      <h2>오늘의 종합 진단</h2>
+      <div class="desc">비염 증상(재채기·콧물·코막힘·눈 가려움)을 유발하는 대기 상태와, 지금 몸에 남아있는 항히스타민제 약효를 함께 고려해 지금 취해야 할 행동을 안내합니다. 각 탭에서 값을 조정하면 여기가 자동으로 갱신돼요.</div>
+
+      <div class="verdict lv-safe" id="verdictCard">
+        <div class="vlabel">종합 판단</div>
+        <div class="vtitle" id="verdictTitle">계산 중...</div>
+        <div class="vdesc" id="verdictDesc">-</div>
+      </div>
+
+      <label style="display:block;font-size:12.5px;color:var(--dim);margin-bottom:8px;">오늘 증상은 어느 정도인가요?</label>
+      <div class="chip-scroll" id="symptomChips" style="padding-top:0;margin-bottom:14px;">
+        <button class="chip selected" data-symptom="none" onclick="selectSymptom(this)">😌 없음</button>
+        <button class="chip" data-symptom="mild" onclick="selectSymptom(this)">🤧 가벼움</button>
+        <button class="chip" data-symptom="severe" onclick="selectSymptom(this)">😣 심함</button>
+      </div>
+
+      <div class="mini-stat-grid">
+        <div class="mini-stat"><div class="micon">🌫️</div><div class="mlabel">공식 CAI</div><div class="mval" id="sumCAI">-</div></div>
+        <div class="mini-stat"><div class="micon">🧠</div><div class="mlabel">AI 예측</div><div class="mval" id="sumAI">-</div></div>
+        <div class="mini-stat"><div class="micon">💊</div><div class="mlabel">약효 잔량</div><div class="mval" id="sumPK">-</div></div>
+      </div>
+      <div class="note" id="pollenNote">🌼 이번 달 꽃가루 위험: -</div>
+      <div class="note">종합 판단은 대기 지표(CAI·AI예측)·약효 잔량·계절성 꽃가루 위험·사용자가 직접 기록한 증상을 함께 반영한 규칙 기반 로직입니다. 특히 증상을 '심함'으로 기록하면 다른 지표와 무관하게 즉각 대응을 우선 안내합니다.</div>
+    </section>
+
+    <section>
+      <h2>📝 나의 기록</h2>
+      <div class="desc">오늘 상태를 기록해두면 며칠간의 변화를 볼 수 있어요. 병원 방문 시 증상 패턴을 설명할 때도 도움이 돼요.</div>
+      <button class="action" onclick="saveTodayRecord()">오늘 상태 기록하기</button>
+      <div id="historyList" style="margin-top:14px;"></div>
+      <button class="action secondary" style="margin-top:10px;" onclick="clearHistory()">기록 전체 삭제</button>
+      <div class="note">기록은 이 기기의 브라우저에만 저장돼요 (다른 기기·다른 브라우저와 공유되지 않아요). 채팅 미리보기에서는 저장이 제한될 수 있고, GitHub Pages로 배포한 실제 주소에서는 정상 작동해요.</div>
+    </section>
+  </div>
+
+  <!-- ================= 위험지수 ================= -->
+  <div class="view" id="view-risk">
+    <section>
+      <h2><span class="tag">환경부 공식식</span> 오늘 바깥공기</h2>
+      <div class="desc">슬라이더를 움직이면 자동으로 계산돼요. 실제 에어코리아 공식 계산법을 그대로 썼어요.</div>
+
+      <div class="slider-block">
+        <div class="slider-head"><span class="name">초미세먼지 (PM-2.5)</span><span class="val" id="pm25Val">-</span></div>
+        <input type="range" id="pm25" min="0" max="150" value="42" oninput="onEnvChange()">
+      </div>
+      <div class="slider-block">
+        <div class="slider-head"><span class="name">미세먼지 (PM-10)</span><span class="val" id="pm10Val">-</span></div>
+        <input type="range" id="pm10" min="0" max="200" value="60" oninput="onEnvChange()">
+      </div>
+      <div class="slider-block">
+        <div class="slider-head"><span class="name">습도</span><span class="val" id="humVal">-</span></div>
+        <input type="range" id="humidity" min="10" max="90" value="45" oninput="onEnvChange()">
+      </div>
+
+      <div class="result-card">
+        <div class="result-row"><span class="label">오늘 등급</span><span class="value" id="caiGrade">-</span></div>
+        <div class="bar-track"><div class="bar-fill" id="caiBar"></div></div>
+      </div>
+
+      <button class="action secondary" onclick="toggleRiskDetail()" id="riskDetailBtn" style="margin-top:14px;">🔍 자세히 보기 (계산법·기준표)</button>
+
+      <div id="riskDetail" style="display:none; margin-top:14px;">
+        <div class="result-card">
+          <div class="result-row"><span class="label">통합대기환경지수 (CAI)</span><span class="value" id="caiScore">-</span></div>
+          <div class="result-row"><span class="label">기준 오염물질</span><span class="value" id="caiDominant" style="font-size:13px;">-</span></div>
+        </div>
+        <div class="note">실제 CAI는 PM-2.5, PM-10, 오존 등 여러 오염물질을 각각 지수로 바꾼 뒤 그 중 가장 높은 값을 최종 등급으로 씁니다. 이 앱은 PM-2.5·PM-10 두 가지의 최댓값을 사용합니다.</div>
+        <table class="grade-table">
+          <tr><th>등급</th><th>PM-2.5</th><th>PM-10</th><th>지수</th></tr>
+          <tr><td>좋음</td><td>0–15</td><td>0–30</td><td>0–50</td></tr>
+          <tr><td>보통</td><td>16–35</td><td>31–80</td><td>51–100</td></tr>
+          <tr><td>나쁨</td><td>36–75</td><td>81–150</td><td>101–250</td></tr>
+          <tr><td>매우나쁨</td><td>76+</td><td>151+</td><td>251–500</td></tr>
+        </table>
+        <div class="note">습도는 공식 CAI 등급에는 포함되지 않고, 'AI모델' 탭의 예측에만 반영돼요. 출처: 에어코리아(한국환경공단) — 자세한 링크는 '출처' 탭</div>
+      </div>
+    </section>
+
+    <button class="action secondary" onclick="toggleAdv()" id="advToggleBtn">🔧 고급 설정: 풍속·거리 보정 보기</button>
+
+    <div id="advSection" style="display:none; margin-top:14px;">
+      <section>
+        <h2><span class="tag">항공우주</span> 풍속 기반 확산 보정</h2>
+        <div class="desc">이류-확산 원리를 단순화한 지수감쇠 모델로, 발생원 농도가 풍속·거리에 따라 감쇠하는 정도를 계산합니다. 측정소와 내가 있는 곳이 떨어져 있을 때 실제 체감 농도를 보정해줘요.</div>
+
+        <div class="slider-block">
+          <div class="slider-head"><span class="name">풍속</span><span class="val" id="windVal">-</span></div>
+          <input type="range" id="windSpeed" min="0.5" max="10" step="0.5" value="3" oninput="onEnvChange()">
+        </div>
+        <div class="slider-block">
+          <div class="slider-head"><span class="name">측정소와의 거리</span><span class="val" id="distVal">-</span></div>
+          <input type="range" id="distance" min="0.1" max="10" step="0.1" value="2" oninput="onEnvChange()">
+        </div>
+
+        <div class="result-card">
+          <div class="result-row"><span class="label">보정된 예상 PM-2.5</span><span class="value ok" id="dispValue">-</span></div>
+        </div>
+        <div class="note">C(x) = C₀ · exp(−x / (u·k))</div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ================= 약효 추적 ================= -->
+  <div class="view" id="view-pk">
+    <section>
+      <h2><span class="tag">약학</span> 지금 약효가 얼마나 남았을까요?</h2>
+      <div class="desc">🌿 비염·알레르기 환자를 위해 만든 계산기예요. 먹은 약과 시간을 알려주면 계산해줘요.</div>
+
+      <div class="segment" id="drugSegment">
+        <button class="seg-btn selected" data-drug="cetirizine" data-half="8" data-tmax="1" onclick="selectDrug(this)">세티리진 (지르텍)<span class="sub">2세대 · 먹고 1시간 뒤 최고조 · 8시간 만에 절반</span></button>
+        <button class="seg-btn" data-drug="levocetirizine" data-half="7" data-tmax="1" onclick="selectDrug(this)">레보세티리진 (씨잘)<span class="sub">2.5세대 · 먹고 1시간 뒤 최고조 · 7시간 만에 절반</span></button>
+        <button class="seg-btn" data-drug="fexofenadine" data-half="14" data-tmax="2" onclick="selectDrug(this)">펙소페나딘 (알레그라)<span class="sub">3세대 · 먹고 2시간 뒤 최고조 · 졸음 매우 적음</span></button>
+        <button class="seg-btn" data-drug="loratadine" data-half="24" data-tmax="1.5" onclick="selectDrug(this)">로라타딘 (클라리틴)<span class="sub">2세대 · 먹고 1.5시간 뒤 최고조 · 하루 한 번</span></button>
+        <button class="seg-btn" data-drug="bilastine" data-half="14.5" data-tmax="1.3" onclick="selectDrug(this)">빌라스틴 (빌라스텐)<span class="sub">3세대(최신) · 먹고 1.3시간 뒤 최고조 · 졸음 가장 적음</span></button>
+        <button class="seg-btn" data-drug="chlorpheniramine" data-half="5" data-tmax="2.5" onclick="selectDrug(this)">클로르페니라민 (종합감기약 성분)<span class="sub">1세대 · 효과 지속시간 짧음 · 졸음 강함 ⚠️</span></button>
+      </div>
+      <div class="note" style="margin-bottom:16px;">세대가 낮을수록(1세대) 뇌까지 잘 퍼져 졸음이 강하지만 효과가 빠르고, 세대가 높을수록(3세대) 졸음은 적지만 일부 성분은 더 자주 복용해야 해요.</div>
+
+      <label style="display:block;font-size:12.5px;color:var(--dim);margin-bottom:2px;">언제 먹었나요?</label>
+      <input type="time" id="doseTime" oninput="onTimeInputChange()">
+
+      <div class="chip-scroll" id="timeChips">
+        <button class="chip selected" data-mins="0" onclick="selectChip(this)">지금</button>
+        <button class="chip" data-mins="60" onclick="selectChip(this)">1시간 전</button>
+        <button class="chip" data-mins="120" onclick="selectChip(this)">2시간 전</button>
+        <button class="chip" data-mins="180" onclick="selectChip(this)">3시간 전</button>
+        <button class="chip" data-mins="360" onclick="selectChip(this)">6시간 전</button>
+        <button class="chip" data-mins="1440" onclick="selectChip(this)">어제 이 시각</button>
+      </div>
+
+      <div class="stepper">
+        <button class="step-btn" onclick="adjustTime(-15)">−15분</button>
+        <span class="step-label">세밀 조정</span>
+        <button class="step-btn" onclick="adjustTime(15)">+15분</button>
+      </div>
+
+      <div class="result-card" id="pkResult" style="display:none;">
+        <div class="result-row"><span class="label" id="pkStatus">-</span><span class="value" id="pkPercent">-</span></div>
+        <div class="bar-track"><div class="bar-fill" id="pkBar"></div></div>
+        <div class="result-row" style="margin-top:6px;"><span class="label">효과가 절반으로 줄어드는 시각</span><span class="value" id="pkHalfTime">-</span></div>
+      </div>
+
+      <div class="quick-row" style="margin-top:10px;">
+        <button class="quick-btn" onclick="addToCalendar()">📅 캘린더에 추가</button>
+        <button class="quick-btn" onclick="enableBrowserAlert()">🔔 브라우저 알림</button>
+      </div>
+      <div class="note">캘린더 추가는 언제든 안정적으로 작동해요. 브라우저 알림은 12시간 이내 & 이 탭을 계속 열어둔 경우에만 울려요.</div>
+
+      <button class="action secondary" onclick="togglePkDetail()" id="pkDetailBtn" style="margin-top:14px;">🔍 자세히 보기 (계산법)</button>
+      <div id="pkDetail" style="display:none; margin-top:14px;">
+        <div class="note">약은 먹자마자 효과가 100%가 되는 게 아니라, 몸에 흡수되면서 서서히 올라가 '최고조 시각(Tmax)'에 도달한 뒤 반감기(half-life)를 기준으로 서서히 줄어듭니다. 이 앱은 이 두 단계(흡수기·소실기)를 모두 반영한 1구획 흡수-소실 모델을 사용합니다. 반감기·최고조 시각은 식품의약품안전처 의약품통합정보시스템·약학정보원·해외 임상약동학 문헌(빌라스틴 등)을 참고했으며, 1세대(클로르페니라민)는 혈장 반감기와 실제 임상적 약효 지속시간이 다르게 보고되는 경우가 많아 임상 복용 간격을 기준으로 단순화했습니다.</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ================= AI 예측모델 ================= -->
+  <div class="view" id="view-ai">
+    <section>
+      <h2><span class="tag">AI</span> 오늘의 예측</h2>
+      <div class="desc">'위험지수' 탭에서 설정한 PM-2.5·습도·풍속 값을 학습된 모델에 입력해 예측한 결과입니다.</div>
+
+      <div class="result-card">
+        <div class="result-row"><span class="label">AI 예측 위험지수</span><span class="value" id="livePred">-</span></div>
+        <div class="bar-track"><div class="bar-fill" id="liveBar"></div></div>
+      </div>
+      <div class="note" id="aiInterpretation" style="margin-top:12px;">-</div>
+    </section>
+
+    <button class="action secondary" onclick="toggleDetails()" id="detailsToggleBtn">🔍 모델 상세 보기</button>
+
+    <div id="modelDetails" style="display:none; margin-top:14px;">
+      <section>
+        <h2>학습·검증 분리 회귀 모델</h2>
+        <div class="desc">표본 30건 중 24건으로 학습(train), 6건은 학습에 전혀 쓰지 않고 검증(test)에만 사용합니다. PM-2.5·습도·풍속 3개 원본 변수 외에, '바람 없고 습할수록 오염물질이 정체된다'는 물리적 직관을 반영한 공학적 특징(feature engineering) 1개를 추가해 총 4개 변수로 학습합니다. 정규화 기준도 학습 데이터에서만 계산해 검증 데이터 누수를 방지했습니다.</div>
+
+        <button class="action" onclick="trainModel(true)">▶ 학습 + 검증 실행</button>
+
+        <canvas id="lossChart" height="120"></canvas>
+        <div class="chart-legend">
+          <span><i class="dot" style="background:#7fb069"></i>train loss</span>
+          <span><i class="dot" style="background:#e6ac5c"></i>test loss</span>
+        </div>
+
+        <div class="result-card" id="metricCard" style="display:none;">
+          <div class="result-row"><span class="label">Train MSE</span><span class="value" id="trainMSE">-</span></div>
+          <div class="result-row"><span class="label">Test MSE</span><span class="value" id="testMSE">-</span></div>
+          <div class="result-row"><span class="label">R² (설명력, test 기준)</span><span class="value" id="r2Score">-</span></div>
+        </div>
+      </section>
+
+      <section id="featSection" style="display:none;">
+        <h2>특징 중요도 (학습된 가중치)</h2>
+        <div class="desc">가중치의 절댓값이 클수록 위험지수 예측에 영향이 큰 변수입니다. 초록은 위험도를 높이는 방향, 주황은 낮추는 방향입니다.</div>
+        <div id="featBars"></div>
+      </section>
+
+      <section id="scatterSection" style="display:none;">
+        <h2>예측 vs 실제 (검증 세트)</h2>
+        <div class="desc">대각선에 가까울수록 예측이 정확한 것입니다. 검증 세트 6건은 학습에 전혀 사용되지 않은 데이터입니다.</div>
+        <canvas id="scatterChart" height="180"></canvas>
+      </section>
+
+      <div class="note">표본 데이터(30개)는 계절별 PM-2.5·습도·풍속과 위험지수의 대표적 상관관계를 반영한 데모 데이터입니다. 실제 서비스에서는 에어코리아·기상청 실측 시계열로 교체합니다.</div>
+    </div>
+  </div>
+
+  <!-- ================= 출처 ================= -->
+  <div class="view" id="view-refs">
+    <section>
+      <h2>이 앱에 대하여</h2>
+      <div class="desc">🌿 <b>비염케어</b>는 재채기·콧물·코막힘·눈 가려움 등 알레르기 비염 증상으로 일상이 불편한 분들을 위해 만들어졌습니다. 감으로 판단하던 것들(오늘 위험한지, 약효가 남았는지)을 공식 기준과 문헌 수치로 계산해 알려드리는 것이 목표예요.</div>
+    </section>
+
+    <section>
+      <h2>출처 및 참고문헌</h2>
+      <ul class="refs">
+        <li><span class="src-title">통합대기환경지수(CAI) 산정 방법·등급</span>
+        에어코리아(한국환경공단) — <a href="https://www.airkorea.or.kr/web/khaiInfo?pMENU_NO=129" target="_blank">airkorea.or.kr/web/khaiInfo</a><br>
+        서울특별시 대기환경정보 — <a href="https://cleanair.seoul.go.kr/information/info3" target="_blank">cleanair.seoul.go.kr</a></li>
+
+        <li><span class="src-title">대기오염 실시간·과거 측정자료 Open API</span>
+        공공데이터포털(에어코리아_대기오염정보) — <a href="https://www.data.go.kr/tcs/dss/selectApiDataDetailView.do?publicDataPk=15073861" target="_blank">data.go.kr</a></li>
+
+        <li><span class="src-title">세티리진·레보세티리진 반감기·상호작용 정보</span>
+        식품의약품안전처 의약품통합정보시스템 — <a href="https://nedrug.mfds.go.kr" target="_blank">nedrug.mfds.go.kr</a><br>
+        약학정보원 — <a href="https://health.kr" target="_blank">health.kr</a></li>
+
+        <li><span class="src-title">빌라스틴 약동학(반감기 14.5시간·Tmax 1.3시간)</span>
+        NIH PMC, "Bilastine: new insight into antihistamine treatment" — <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4397738/" target="_blank">pmc.ncbi.nlm.nih.gov</a></li>
+
+        <li><span class="src-title">항히스타민제 세대별 분류·졸음 부작용 비교</span>
+        대한약사회·의료기관 건강정보 — <a href="https://www.stcarollo.or.kr/0401/5744" target="_blank">성가롤로병원 건강정보</a></li>
+
+        <li><span class="src-title">기상 데이터(습도·풍속) Open API</span>
+        기상자료개방포털 — <a href="https://data.kma.go.kr" target="_blank">data.kma.go.kr</a></li>
+      </ul>
+      <div class="note">본 프로토타입은 학습·발표 목적의 데모이며, 실제 의약품 복용 판단은 반드시 의료진·약사와 상의해야 합니다.</div>
+    </section>
+  </div>
+
+</main>
+
+<nav class="tabbar">
+  <button class="tab active" data-view="summary" onclick="switchTab(this)"><span class="icon">🩺</span><span class="lbl">종합</span></button>
+  <button class="tab" data-view="risk" onclick="switchTab(this)"><span class="icon">🌫️</span><span class="lbl">위험지수</span></button>
+  <button class="tab" data-view="pk" onclick="switchTab(this)"><span class="icon">💊</span><span class="lbl">약효추적</span></button>
+  <button class="tab" data-view="ai" onclick="switchTab(this)"><span class="icon">🧠</span><span class="lbl">AI모델</span></button>
+  <button class="tab" data-view="refs" onclick="switchTab(this)"><span class="icon">📎</span><span class="lbl">출처</span></button>
+</nav>
+
+<script>
+/* ============ 전역 상태 ============ */
+const state = { halfLife: 8, tmax: 1, pkRemaining: 0, caiScore: 0, aiPred: null, symptom: 'none' };
+let model = null; // {w, b, trainMin, trainMax}
+
+/* ============ 계절성 꽃가루 위험 (월별 참고값) ============
+   출처: 기상청·질병관리청이 안내하는 국내 꽃가루 시즌 통념(수목화분 3~5월 절정, 잡초화분 8~9월)을
+   달(月) 단위로 단순화한 참고용 지표입니다. */
+function getPollenRisk(){
+  const m = new Date().getMonth()+1; // 1~12
+  if(m>=4 && m<=5) return {label:'높음 (수목 꽃가루 절정기)', level:2};
+  if(m===3 || m===6) return {label:'보통 (수목 꽃가루 시작/잔존)', level:1};
+  if(m>=8 && m<=9) return {label:'보통 (잡초 꽃가루)', level:1};
+  return {label:'낮음', level:0};
+}
+
+function selectSymptom(btn){
+  document.querySelectorAll('#symptomChips .chip').forEach(c=>c.classList.remove('selected'));
+  btn.classList.add('selected');
+  state.symptom = btn.dataset.symptom;
+  updateSummary();
+}
+
+/* ============ 탭 전환 ============ */
+function switchTab(btn){
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('view-'+btn.dataset.view).classList.add('active');
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function updateSliderFill(el){
+  const min=+el.min, max=+el.max, val=+el.value;
+  el.style.setProperty('--fill', ((val-min)/(max-min)*100)+'%');
+}
+
+/* ============================================================
+   위험지수: 공식 CAI 산정식
+   ============================================================ */
+const PM25_BREAKPOINTS = [
+  { bpLo:0,  bpHi:15,  iLo:0,   iHi:50,  grade:'좋음' },
+  { bpLo:16, bpHi:35,  iLo:51,  iHi:100, grade:'보통' },
+  { bpLo:36, bpHi:75,  iLo:101, iHi:250, grade:'나쁨' },
+  { bpLo:76, bpHi:500, iLo:251, iHi:500, grade:'매우나쁨' }
+];
+const PM10_BREAKPOINTS = [
+  { bpLo:0,   bpHi:30,  iLo:0,   iHi:50,  grade:'좋음' },
+  { bpLo:31,  bpHi:80,  iLo:51,  iHi:100, grade:'보통' },
+  { bpLo:81,  bpHi:150, iLo:101, iHi:250, grade:'나쁨' },
+  { bpLo:151, bpHi:600, iLo:251, iHi:500, grade:'매우나쁨' }
+];
+
+function subIndex(cp, table){
+  let bp = table.find(b => cp >= b.bpLo && cp <= b.bpHi) || table[table.length-1];
+  return Math.round(bp.iLo + ((bp.iHi - bp.iLo) / (bp.bpHi - bp.bpLo)) * (cp - bp.bpLo));
+}
+
+function onEnvChange(){
+  ['pm25','pm10','humidity','windSpeed','distance'].forEach(id=>updateSliderFill(document.getElementById(id)));
+  document.getElementById('pm25Val').innerHTML = document.getElementById('pm25').value + ' <span style="font-size:11px;color:var(--dim);">μg/m³</span>';
+  document.getElementById('pm10Val').innerHTML = document.getElementById('pm10').value + ' <span style="font-size:11px;color:var(--dim);">μg/m³</span>';
+  document.getElementById('humVal').innerHTML = document.getElementById('humidity').value + ' <span style="font-size:11px;color:var(--dim);">%</span>';
+  document.getElementById('windVal').innerHTML = parseFloat(document.getElementById('windSpeed').value).toFixed(1) + ' <span style="font-size:11px;color:var(--dim);">m/s</span>';
+  document.getElementById('distVal').innerHTML = parseFloat(document.getElementById('distance').value).toFixed(1) + ' <span style="font-size:11px;color:var(--dim);">km</span>';
+  calcCAI();
+  calcDispersion();
+  liveInference();
+  updateSummary();
+}
+
+function calcCAI(){
+  const cp25 = parseFloat(document.getElementById('pm25').value);
+  const cp10 = parseFloat(document.getElementById('pm10').value);
+  const i25 = subIndex(cp25, PM25_BREAKPOINTS);
+  const i10 = subIndex(cp10, PM10_BREAKPOINTS);
+
+  // 실제 CAI 방식: 여러 오염물질 지수 중 최댓값을 최종 등급으로 사용
+  const cai = Math.max(i25, i10);
+  const dominant = i25 >= i10 ? '초미세먼지 (PM-2.5)' : '미세먼지 (PM-10)';
+  const grade = cai<=50?'좋음':cai<=100?'보통':cai<=250?'나쁨':'매우나쁨';
+  state.caiScore = cai; state.caiGrade = grade;
+
+  const scoreEl = document.getElementById('caiScore');
+  scoreEl.textContent = cai; scoreEl.className = 'value ' + (cai<=100?'ok':cai<=250?'warn':'danger');
+  const gradeEl = document.getElementById('caiGrade');
+  gradeEl.textContent = grade; gradeEl.className = 'value ' + (cai<=100?'ok':cai<=250?'warn':'danger');
+  document.getElementById('caiBar').style.width = Math.min(100, cai/5) + '%';
+  const domEl = document.getElementById('caiDominant');
+  if(domEl) domEl.textContent = dominant;
+}
+
+function toggleRiskDetail(){
+  const d = document.getElementById('riskDetail');
+  const btn = document.getElementById('riskDetailBtn');
+  const open = d.style.display !== 'none';
+  d.style.display = open ? 'none' : 'block';
+  btn.textContent = open ? '🔍 자세히 보기 (계산법·기준표)' : '🔼 자세히 보기 닫기';
+}
+
+function calcDispersion(){
+  const C0 = parseFloat(document.getElementById('pm25').value);
+  const wind = parseFloat(document.getElementById('windSpeed').value);
+  const dist = parseFloat(document.getElementById('distance').value);
+  const corrected = C0 * Math.exp(-dist / (wind * 1.5));
+  document.getElementById('dispValue').textContent = corrected.toFixed(1) + ' μg/m³';
+}
+
+/* ============================================================
+   약학: 1구획 흡수-소실(Absorption-Elimination) 2단계 약동학 모델
+   t < Tmax  : 흡수기 — 선형으로 최고조까지 상승
+   t >= Tmax : 소실기 — 반감기 기준 지수감쇠
+   ============================================================ */
+function selectDrug(btn){
+  document.querySelectorAll('#drugSegment .seg-btn').forEach(b=>b.classList.remove('selected'));
+  btn.classList.add('selected');
+  state.halfLife = parseFloat(btn.dataset.half);
+  state.tmax = parseFloat(btn.dataset.tmax);
+  calcPK();
+}
+
+function selectChip(btn){
+  document.querySelectorAll('#timeChips .chip').forEach(c=>c.classList.remove('selected'));
+  btn.classList.add('selected');
+  const mins = parseInt(btn.dataset.mins);
+  const t = new Date(Date.now() - mins*60000);
+  document.getElementById('doseTime').value = t.toTimeString().slice(0,5);
+  calcPK();
+}
+
+function adjustTime(deltaMins){
+  const input = document.getElementById('doseTime');
+  if(!input.value){ selectChip(document.querySelector('#timeChips .chip')); }
+  const [h,m] = input.value.split(':').map(Number);
+  const d = new Date(); d.setHours(h,m,0,0);
+  d.setMinutes(d.getMinutes()+deltaMins);
+  input.value = d.toTimeString().slice(0,5);
+  document.querySelectorAll('#timeChips .chip').forEach(c=>c.classList.remove('selected'));
+  calcPK();
+}
+
+function onTimeInputChange(){
+  document.querySelectorAll('#timeChips .chip').forEach(c=>c.classList.remove('selected'));
+  calcPK();
+}
+
+function togglePkDetail(){
+  const d = document.getElementById('pkDetail');
+  const btn = document.getElementById('pkDetailBtn');
+  const open = d.style.display !== 'none';
+  d.style.display = open ? 'none' : 'block';
+  btn.textContent = open ? '🔍 자세히 보기 (계산법)' : '🔼 자세히 보기 닫기';
+}
+
+function calcPK(){
+  const doseTimeInput = document.getElementById('doseTime').value;
+  if(!doseTimeInput){ document.getElementById('pkResult').style.display='none'; return; }
+
+  const tmax = state.tmax || 1;
+  const k = Math.log(2) / state.halfLife;
+  const now = new Date();
+  const [h,m] = doseTimeInput.split(':').map(Number);
+  const doseDate = new Date(now);
+  doseDate.setHours(h,m,0,0);
+  if(doseDate > now) doseDate.setDate(doseDate.getDate()-1);
+
+  const elapsedHours = (now - doseDate) / 3600000;
+
+  let effect, statusText;
+  if(elapsedHours < tmax){
+    effect = 100 * (elapsedHours / tmax);
+    statusText = '🔺 효과가 올라가는 중';
+  } else {
+    effect = 100 * Math.exp(-k * (elapsedHours - tmax));
+    statusText = elapsedHours - tmax < 0.25 ? '🔵 지금이 최고조' : '🔻 서서히 줄어드는 중';
+  }
+  const remaining = Math.max(0, Math.min(100, effect));
+  state.pkRemaining = remaining;
+
+  // 최고조(Tmax) 이후 반감기만큼 지나면 50%로 떨어짐
+  const halfTimeDate = new Date(doseDate.getTime() + (tmax + state.halfLife)*3600000);
+
+  document.getElementById('pkResult').style.display = 'block';
+  document.getElementById('pkStatus').textContent = statusText;
+  const pctEl = document.getElementById('pkPercent');
+  pctEl.textContent = remaining.toFixed(0) + '%';
+  pctEl.className = 'value ' + (remaining>50?'ok':remaining>20?'warn':'danger');
+  document.getElementById('pkBar').style.width = remaining + '%';
+  document.getElementById('pkHalfTime').textContent = halfTimeDate.toTimeString().slice(0,5);
+  updateSummary();
+}
+
+/* ============================================================
+   AI: 학습/검증 분리 + 특징중요도 + 산점도 + 실시간 추론
+   ============================================================ */
+const sampleData = [
+  [15,40,2,20],[22,35,1.5,32],[38,30,1,48],[55,25,0.8,62],
+  [70,20,0.5,78],[12,55,3,15],[28,45,2.5,30],[45,38,1.2,55],
+  [60,28,0.7,70],[18,60,3.5,18],[33,42,2,38],[48,33,1.1,58],
+  [65,22,0.6,74],[20,50,2.8,22],[40,36,1.4,50],[52,30,1,60],
+  [10,65,4,10],[25,48,2.2,28],[36,40,1.6,44],[58,26,0.9,68],
+  [72,18,0.4,82],[14,58,3.2,16],[30,44,2,34],[44,34,1.3,52],
+  [62,24,0.8,71],[16,52,2.9,19],[35,41,1.8,42],[50,32,1,57],
+  [68,21,0.6,76],[24,46,2.4,29]
+];
+
+function splitData(){
+  const test=[], train=[];
+  sampleData.forEach((row,i)=>{ (i%5===0 ? test : train).push(row); });
+  return {train, test};
+}
+
+function computeMinMax(rows, idx){
+  const vals = rows.map(r=>r[idx]);
+  return { min: Math.min(...vals), max: Math.max(...vals) };
+}
+function norm(val, mm){ return Math.max(0, Math.min(1, (val-mm.min)/(mm.max-mm.min))); }
+
+// 3개 원본 변수 정규화 + 1개 공학적 특징(대기 정체 지수: 오염↑·습도↑·바람↓일수록 커짐)
+function buildFeatures(pmN, humN, windN){
+  const stagnation = pmN * humN * (1 - windN);
+  return [pmN, humN, windN, stagnation];
+}
+
+const FEATURE_NAMES = ['PM-2.5','습도','풍속','대기 정체 지수(공학적 특징)'];
+
+function trainModel(showUI){
+  const {train, test} = splitData();
+  const mmPM = computeMinMax(train,0), mmHum = computeMinMax(train,1), mmWind = computeMinMax(train,2);
+
+  const X = rows => rows.map(r => buildFeatures(norm(r[0],mmPM), norm(r[1],mmHum), norm(r[2],mmWind)));
+  const Y = rows => rows.map(r => r[3]/100);
+
+  const Xtr = X(train), Ytr = Y(train), Xte = X(test), Yte = Y(test);
+  const F = 4;
+
+  let w = Array.from({length:F}, ()=>Math.random()*0.1), b = 0;
+  const lr=0.5, epochs=200, n=Xtr.length;
+  const trainLoss=[], testLoss=[];
+
+  function predict(x){ let s=b; for(let j=0;j<F;j++) s+=w[j]*x[j]; return s; }
+  function mse(X,Y){ let s=0; for(let i=0;i<X.length;i++){ s+=(predict(X[i])-Y[i])**2; } return s/X.length; }
+
+  for(let e=0;e<epochs;e++){
+    let gw=new Array(F).fill(0), gb=0;
+    for(let i=0;i<n;i++){
+      const err = predict(Xtr[i]) - Ytr[i];
+      for(let j=0;j<F;j++) gw[j]+=err*Xtr[i][j];
+      gb+=err;
+    }
+    for(let j=0;j<F;j++) w[j]-=lr*(gw[j]/n);
+    b-=lr*(gb/n);
+    trainLoss.push(mse(Xtr,Ytr));
+    testLoss.push(mse(Xte,Yte));
+  }
+
+  // R^2 on test
+  const meanY = Yte.reduce((a,c)=>a+c,0)/Yte.length;
+  let ssRes=0, ssTot=0, predTest=[];
+  Xte.forEach((x,i)=>{
+    const p = predict(x);
+    predTest.push(p);
+    ssRes += (Yte[i]-p)**2;
+    ssTot += (Yte[i]-meanY)**2;
+  });
+  const r2 = 1 - ssRes/ssTot;
+
+  model = { w, b, mmPM, mmHum, mmWind };
+
+  if(showUI){
+    drawLossChart(trainLoss, testLoss);
+    document.getElementById('metricCard').style.display='block';
+    document.getElementById('trainMSE').textContent = trainLoss[trainLoss.length-1].toFixed(5);
+    document.getElementById('testMSE').textContent = testLoss[testLoss.length-1].toFixed(5);
+    const r2El = document.getElementById('r2Score');
+    r2El.textContent = r2.toFixed(3);
+    r2El.className = 'value ' + (r2>0.7?'ok':r2>0.4?'warn':'danger');
+
+    renderFeatureImportance(w);
+    drawScatter(Yte.map(y=>y*100), predTest.map(p=>p*100));
+    document.getElementById('featSection').style.display='block';
+    document.getElementById('scatterSection').style.display='block';
+  }
+
+  liveInference();
+  updateSummary();
+}
+
+function renderFeatureImportance(w){
+  const names = FEATURE_NAMES;
+  const maxAbs = Math.max(...w.map(Math.abs)) || 1;
+  const container = document.getElementById('featBars');
+  container.innerHTML = w.map((val,i)=>{
+    const pct = Math.abs(val)/maxAbs*100;
+    const color = val>=0 ? 'var(--accent)' : 'var(--warn)';
+    return `<div class="feat-row">
+      <div class="fname"><span>${names[i]} ${val>=0?'(위험도 ↑)':'(위험도 ↓)'}</span><span class="fval">${val.toFixed(3)}</span></div>
+      <div class="feat-bar-track"><div class="feat-bar" style="width:${pct}%;background:${color};"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function drawLossChart(trainLoss, testLoss){
+  const canvas = document.getElementById('lossChart');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio||1;
+  const w = canvas.clientWidth, h = canvas.clientHeight||120;
+  canvas.width=w*dpr; canvas.height=h*dpr; ctx.scale(dpr,dpr);
+  ctx.clearRect(0,0,w,h);
+  const all = trainLoss.concat(testLoss);
+  const maxL = Math.max(...all), minL = Math.min(...all);
+  function plot(arr, color){
+    ctx.strokeStyle=color; ctx.lineWidth=2.2; ctx.beginPath();
+    arr.forEach((l,i)=>{
+      const x=(i/(arr.length-1))*(w-20)+10;
+      const y=h-16-((l-minL)/(maxL-minL+1e-9))*(h-30);
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+  }
+  plot(trainLoss,'#7fb069');
+  plot(testLoss,'#e6ac5c');
+  ctx.fillStyle='#8fa190'; ctx.font='10px monospace';
+  ctx.fillText('epoch 0',8,h-3); ctx.fillText('epoch 200',w-60,h-3);
+}
+
+function drawScatter(actual, predicted){
+  const canvas = document.getElementById('scatterChart');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio||1;
+  const w = canvas.clientWidth, h = canvas.clientHeight||180;
+  canvas.width=w*dpr; canvas.height=h*dpr; ctx.scale(dpr,dpr);
+  ctx.clearRect(0,0,w,h);
+  const pad=28, plotW=w-pad*1.5, plotH=h-pad*1.5;
+  const maxV = 100;
+  const toX = v => pad + (v/maxV)*plotW;
+  const toY = v => h-pad - (v/maxV)*plotH;
+
+  // axes
+  ctx.strokeStyle='#263528'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(pad,h-pad); ctx.lineTo(w-6,h-pad); ctx.moveTo(pad,h-pad); ctx.lineTo(pad,6); ctx.stroke();
+
+  // diagonal reference
+  ctx.strokeStyle='#3a4d3d'; ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.moveTo(toX(0),toY(0)); ctx.lineTo(toX(maxV),toY(maxV)); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // points
+  ctx.fillStyle='#7fb069';
+  actual.forEach((a,i)=>{
+    ctx.beginPath();
+    ctx.arc(toX(a), toY(predicted[i]), 5, 0, Math.PI*2);
+    ctx.fill();
+  });
+
+  ctx.fillStyle='#8fa190'; ctx.font='10px monospace';
+  ctx.fillText('실제 →', w-40, h-10);
+  ctx.save(); ctx.translate(12,20); ctx.rotate(-Math.PI/2); ctx.fillText('예측 →',0,0); ctx.restore();
+}
+
+function toggleAdv(){
+  const d = document.getElementById('advSection');
+  const btn = document.getElementById('advToggleBtn');
+  const open = d.style.display !== 'none';
+  d.style.display = open ? 'none' : 'block';
+  btn.textContent = open ? '🔧 고급 설정: 풍속·거리 보정 보기' : '🔼 고급 설정 닫기';
+}
+
+function toggleDetails(){
+  const d = document.getElementById('modelDetails');
+  const btn = document.getElementById('detailsToggleBtn');
+  const open = d.style.display !== 'none';
+  d.style.display = open ? 'none' : 'block';
+  btn.textContent = open ? '🔍 모델 상세 보기' : '🔼 모델 상세 닫기';
+}
+
+function liveInference(){
+  if(!model) return;
+  const pm25 = parseFloat(document.getElementById('pm25').value);
+  const hum = parseFloat(document.getElementById('humidity').value);
+  const wind = parseFloat(document.getElementById('windSpeed').value);
+
+  const pmN = norm(pm25, model.mmPM), humN = norm(hum, model.mmHum), windN = norm(wind, model.mmWind);
+  const x = buildFeatures(pmN, humN, windN);
+  const contrib = x.map((v,i)=>model.w[i]*v);
+  const pred = Math.max(0, Math.min(1, contrib.reduce((a,c)=>a+c,0) + model.b)) * 100;
+  state.aiPred = pred;
+
+  const predEl = document.getElementById('livePred');
+  if(predEl){
+    predEl.textContent = pred.toFixed(1);
+    predEl.className = 'value ' + (pred<=40?'ok':pred<=65?'warn':'danger');
+    document.getElementById('liveBar').style.width = pred + '%';
+  }
+
+  const interpEl = document.getElementById('aiInterpretation');
+  if(interpEl){
+    let maxIdx = 0;
+    for(let i=1;i<contrib.length;i++) if(Math.abs(contrib[i]) > Math.abs(contrib[maxIdx])) maxIdx = i;
+    const simpleNames = ['미세먼지','습도','바람','바람 없고 습한 정체 상태'];
+    const dir = contrib[maxIdx] >= 0 ? '높이는' : '낮추는';
+    const gradeTxt = pred<=40 ? '낮은 편이에요.' : pred<=65 ? '중간 정도예요.' : '높은 편이에요.';
+    interpEl.textContent = `지금은 ${simpleNames[maxIdx]}이(가) 위험도를 가장 크게 ${dir} 요인이고, 오늘 위험도는 ${gradeTxt}`;
+  }
+}
+
+/* ============================================================
+   종합 진단
+   ============================================================ */
+function updateSummary(){
+  const cai = state.caiScore;
+  const ai = state.aiPred;
+  const pk = state.pkRemaining;
+  const pollen = getPollenRisk();
+
+  document.getElementById('sumCAI').textContent = cai ? cai : '-';
+  document.getElementById('sumAI').textContent = (ai!=null) ? ai.toFixed(0) : '학습 필요';
+  document.getElementById('sumPK').textContent = pk!=null ? pk.toFixed(0)+'%' : '-';
+  document.getElementById('pollenNote').textContent = `🌼 이번 달 꽃가루 위험: ${pollen.label} (참고용 · 질병관리청·기상청 통념 기반)`;
+
+  let envBad = cai > 100 || (ai!=null && ai > 55) || pollen.level>=1;
+  let envVeryBad = cai > 250 || (ai!=null && ai > 75) || pollen.level>=2;
+  const medLow = pk < 30;
+
+  // 사용자가 직접 기록한 증상이 가장 우선순위 높은 신호
+  if(state.symptom === 'severe'){ envVeryBad = true; }
+  else if(state.symptom === 'mild'){ envBad = true; }
+
+  const card = document.getElementById('verdictCard');
+  const titleEl = document.getElementById('verdictTitle');
+  const descEl = document.getElementById('verdictDesc');
+
+  card.className = 'verdict';
+  if(envVeryBad && (medLow || state.symptom==='severe')){
+    card.classList.add('lv-danger');
+    titleEl.textContent = '⚠️ 비염 증상 악화 주의';
+    const symptomTxt = state.symptom==='severe' ? '지금 이미 심한 증상을 느끼고 계셔서, ' : '';
+    descEl.textContent = `${symptomTxt}대기 위험도가 높은 상태(CAI ${cai}` + (ai!=null?`, AI 예측 ${ai.toFixed(0)}`:'') + `)이고 약효도 ${pk.toFixed(0)}%밖에 남지 않아 재채기·콧물 증상이 심해질 수 있어요. 외출 시 KF80 이상 마스크 착용, 창문 닫아 환기 자제, 귀가 후 생리식염수로 코 세척을 권장하며 다음 복용 시각도 고려해보세요.`;
+  } else if(envBad){
+    card.classList.add('lv-caution');
+    titleEl.textContent = '🙂 가벼운 비염 대비 권장';
+    descEl.textContent = `대기 상태가 다소 좋지 않습니다(CAI ${cai}` + (ai!=null?`, AI 예측 ${ai.toFixed(0)}`:'') + `). 약효는 아직 ${pk.toFixed(0)}% 남아있어 당장 심하진 않지만, 장시간 외출 시 마스크를 챙기고 귀가 후 세안·코 세척을 해주면 증상을 줄일 수 있어요.`;
+  } else {
+    card.classList.add('lv-safe');
+    titleEl.textContent = '✅ 안전 — 증상 유발 가능성 낮음';
+    descEl.textContent = `현재 대기 상태(CAI ${cai})와 약효 잔량(${pk.toFixed(0)}%) 모두 양호해 비염 증상이 심해질 가능성이 낮습니다. 특별한 대비 없이 평소처럼 지내도 괜찮아요.`;
+  }
+}
+
+/* ============================================================
+   나의 기록: localStorage 기반 (이 기기에만 저장)
+   ============================================================ */
+const HISTORY_KEY = 'biyeomcare_history_v1';
+const SYMPTOM_EMOJI = { none:'😌', mild:'🤧', severe:'😣' };
+const SYMPTOM_LABEL = { none:'없음', mild:'가벼움', severe:'심함' };
+
+function loadHistory(){
+  try{
+    const raw = localStorage.getItem(HISTORY_KEY);
+    return raw ? JSON.parse(raw) : [];
+  }catch(e){ return []; }
+}
+
+function saveTodayRecord(){
+  const todayKey = new Date().toISOString().slice(0,10); // YYYY-MM-DD
+  const record = {
+    date: todayKey,
+    cai: state.caiScore,
+    grade: state.caiGrade || '-',
+    ai: state.aiPred!=null ? Math.round(state.aiPred) : null,
+    pk: Math.round(state.pkRemaining),
+    symptom: state.symptom
+  };
+  let history = loadHistory();
+  history = history.filter(h => h.date !== todayKey); // 같은 날은 덮어쓰기
+  history.push(record);
+  history.sort((a,b)=> a.date < b.date ? 1 : -1);
+  history = history.slice(0, 14); // 최근 14일만 유지
+
+  try{
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    renderHistory();
+  }catch(e){
+    alert('이 미리보기 환경에서는 저장이 지원되지 않아요. GitHub Pages에 배포한 실제 주소에서는 정상 저장돼요.');
+  }
+}
+
+function clearHistory(){
+  try{ localStorage.removeItem(HISTORY_KEY); }catch(e){}
+  renderHistory();
+}
+
+function renderHistory(){
+  const container = document.getElementById('historyList');
+  if(!container) return;
+  const history = loadHistory();
+  if(history.length === 0){
+    container.innerHTML = '<div class="history-empty">아직 기록이 없어요. 위 버튼을 눌러 오늘 상태를 기록해보세요.</div>';
+    return;
+  }
+  container.innerHTML = history.map(h=>{
+    const gradeColor = h.cai<=100 ? 'var(--accent)' : h.cai<=250 ? 'var(--warn)' : 'var(--danger)';
+    return `<div class="history-item">
+      <div class="hmeta"><span class="hemoji">${SYMPTOM_EMOJI[h.symptom]||'😌'}</span>
+        <div><div class="hdate">${h.date}</div><div style="font-size:11px;color:var(--dim);">증상 ${SYMPTOM_LABEL[h.symptom]||'없음'} · 약효 ${h.pk}%</div></div>
+      </div>
+      <span class="hgrade" style="color:${gradeColor};">${h.grade} (${h.cai})</span>
+    </div>`;
+  }).join('');
+}
+
+/* ============================================================
+   알림: 캘린더(.ics) 추가 + 브라우저 알림 예약
+   ============================================================ */
+function getNextDoseDate(){
+  const doseTimeInput = document.getElementById('doseTime').value;
+  if(!doseTimeInput) return null;
+  const [h,m] = doseTimeInput.split(':').map(Number);
+  const doseDate = new Date();
+  doseDate.setHours(h,m,0,0);
+  if(doseDate > new Date()) doseDate.setDate(doseDate.getDate()-1);
+  return new Date(doseDate.getTime() + (state.tmax + state.halfLife)*3600000);
+}
+
+function addToCalendar(){
+  const next = getNextDoseDate();
+  if(!next){ alert('먼저 복용 시각을 설정해주세요.'); return; }
+  const fmt = d => d.toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
+  const ics = [
+    'BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT',
+    `DTSTART:${fmt(next)}`,
+    `DTEND:${fmt(new Date(next.getTime()+15*60000))}`,
+    'SUMMARY:비염케어 - 항히스타민제 복용 시각',
+    'DESCRIPTION:약효가 절반 이하로 떨어지는 시각이에요. 증상이 있다면 다음 복용을 고려해보세요.',
+    'BEGIN:VALARM','TRIGGER:-PT0M','ACTION:DISPLAY','DESCRIPTION:비염케어 복용 알림','END:VALARM',
+    'END:VEVENT','END:VCALENDAR'
+  ].join('\r\n');
+  const blob = new Blob([ics], {type:'text/calendar'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'biyeomcare-reminder.ics';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function enableBrowserAlert(){
+  const next = getNextDoseDate();
+  if(!next){ alert('먼저 복용 시각을 설정해주세요.'); return; }
+  if(!('Notification' in window)){ alert('이 브라우저는 알림 기능을 지원하지 않아요.'); return; }
+
+  Notification.requestPermission().then(perm=>{
+    if(perm !== 'granted'){ alert('알림 권한이 허용되지 않았어요.'); return; }
+    const delay = next - new Date();
+    if(delay <= 0){ alert('이미 지난 시각이에요.'); return; }
+    if(delay > 12*3600*1000){ alert('12시간 이내 시각만 브라우저 알림으로 예약할 수 있어요. 그보다 먼 시각은 캘린더 추가를 이용해주세요.'); return; }
+    setTimeout(()=>{
+      new Notification('비염케어', { body:'항히스타민제 다음 복용을 고려할 시각이에요.' });
+    }, delay);
+    alert('알림을 예약했어요. 이 탭을 닫으면 알림이 울리지 않으니, 계속 열어두거나 캘린더 추가를 함께 이용해주세요.');
+  });
+}
+
+/* ============ 초기 렌더 ============ */
+onEnvChange();
+calcPK();
+trainModel(false); // 실시간 추론이 항상 가능하도록 최초 1회 백그라운드 학습
+renderHistory();
+</script>
+
+</body>
+</html>
